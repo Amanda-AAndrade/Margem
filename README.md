@@ -44,7 +44,7 @@ Os documentos são salvos no armazenamento local do navegador. O projeto também
 
 O Margem não utiliza backend, banco de dados remoto ou sincronização entre dispositivos nesta versão.
 
-Os documentos ficam no **localStorage** do navegador, associados à chave **margem-documents-v1**. Imagens são reduzidas e comprimidas em WebP antes de serem incorporadas ao documento. Elas também entram no backup JSON, mas aumentam o espaço usado no navegador; a exportação individual em TXT contém apenas texto. Por isso:
+Os documentos ficam no **localStorage** do navegador, associados à chave **margem-documents-v1**. As pastas ficam separadas na chave **margem-folders-v1**; os vínculos entre pastas e textos também são gravados localmente. Imagens são reduzidas e comprimidas em WebP antes de serem incorporadas ao documento. Elas também entram no backup JSON, mas aumentam o espaço usado no navegador; a exportação individual em TXT contém apenas texto. Por isso:
 
 - os textos permanecem no navegador e dispositivo em que foram criados;
 - limpar os dados do site ou o armazenamento do navegador pode apagar os documentos;
