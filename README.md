@@ -23,6 +23,7 @@ Os documentos são salvos no armazenamento local do navegador. O projeto também
 
 - **Criar documentos:** iniciar uma página em branco, um diário com a data atual ou uma nota rápida para registrar uma ideia.
 - **Editor de texto:** escrever diretamente na página e aplicar negrito, itálico, sublinhado, parágrafos, título e listas ordenadas ou não ordenadas.
+- **Cópia formatada:** copiar o documento inteiro ou um trecho selecionado com HTML e texto simples, preservando negrito, itálico, títulos, listas, parágrafos, acentos, travessões e espaços em editores compatíveis.
 - **Imagens no texto:** inserir arquivos do dispositivo ou colar imagens; selecionar uma imagem para escolher uma largura de 25%, 50%, 75% ou 100% da página.
 - **Salvamento automático local:** as alterações são persistidas no navegador após uma breve pausa na digitação.
 - **Contagem de palavras:** acompanhar a quantidade de palavras do documento aberto.
