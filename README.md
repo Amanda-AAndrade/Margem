@@ -30,6 +30,7 @@ Os documentos são salvos no armazenamento local do navegador. O projeto também
 - **Contagem de palavras:** acompanhar a quantidade de palavras do documento aberto.
 - **Biblioteca:** visualizar todos os textos, acessar os documentos recentes (atualizados nos últimos sete dias) e consultar os favoritos.
 - **Navegação responsiva:** acesso aos filtros principais também em telas menores.
+- **Voltar à tela inicial:** clicar na marca Margem do cabeçalho retorna à home; alterações pendentes são salvas antes da navegação.
 - **Aparência ajustável:** alternar entre o visual claro original e o modo Papel sépia, com tons creme e marrom suave; a escolha fica salva neste dispositivo e funciona offline.
 - **Favoritos:** marcar e desmarcar documentos.
 - **Exclusão de documentos:** remover um texto com confirmação antes da ação.
