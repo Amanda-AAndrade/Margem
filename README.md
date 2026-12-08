@@ -23,11 +23,17 @@ Os documentos são salvos no armazenamento local do navegador. O projeto também
 
 - **Criar documentos:** iniciar uma página em branco, um diário com a data atual ou uma nota rápida para registrar uma ideia.
 - **Editor de texto:** escrever diretamente na página e aplicar negrito, itálico, sublinhado, parágrafos, título e listas ordenadas ou não ordenadas.
+- **Cópia formatada:** copiar o documento inteiro ou um trecho selecionado com HTML e texto simples, preservando negrito, itálico, títulos, listas, parágrafos, acentos, travessões e espaços em editores compatíveis.
+- **Atalhos de teclado configuráveis:** ativar ou desativar combinações para negrito, itálico, sublinhado, listas e título; a preferência fica salva neste dispositivo.
 - **Imagens no texto:** inserir arquivos do dispositivo ou colar imagens; selecionar uma imagem para escolher uma largura de 25%, 50%, 75% ou 100% da página.
 - **Salvamento automático local:** as alterações são persistidas no navegador após uma breve pausa na digitação.
 - **Contagem de palavras:** acompanhar a quantidade de palavras do documento aberto.
 - **Biblioteca:** visualizar todos os textos, acessar os documentos recentes (atualizados nos últimos sete dias) e consultar os favoritos.
 - **Navegação responsiva:** acesso aos filtros principais também em telas menores.
+- **Voltar à tela inicial:** clicar na marca Margem do cabeçalho retorna à home; alterações pendentes são salvas antes da navegação.
+- **Livros e pastas:** criar pastas para agrupar textos como livros ou projetos; cada texto dentro da pasta funciona como página ou capítulo, com opção para reorganizar a ordem.
+- **Mover documentos:** escolher uma pasta pelo editor, pelo cartão do texto ou pela lista de capítulos; também é possível remover um texto da pasta sem excluí-lo.
+- **Aparência ajustável:** alternar entre o visual claro original e o modo Papel sépia, com tons creme e marrom suave; a escolha fica salva neste dispositivo e funciona offline.
 - **Favoritos:** marcar e desmarcar documentos.
 - **Exclusão de documentos:** remover um texto com confirmação antes da ação.
 - **Exportação individual:** baixar um documento como arquivo TXT.
@@ -38,7 +44,7 @@ Os documentos são salvos no armazenamento local do navegador. O projeto também
 
 O Margem não utiliza backend, banco de dados remoto ou sincronização entre dispositivos nesta versão.
 
-Os documentos ficam no **localStorage** do navegador, associados à chave **margem-documents-v1**. Imagens são reduzidas e comprimidas em WebP antes de serem incorporadas ao documento. Elas também entram no backup JSON, mas aumentam o espaço usado no navegador; a exportação individual em TXT contém apenas texto. Por isso:
+Os documentos ficam no **localStorage** do navegador, associados à chave **margem-documents-v1**. As pastas ficam separadas na chave **margem-folders-v1**; os vínculos entre pastas e textos também são gravados localmente. Imagens são reduzidas e comprimidas em WebP antes de serem incorporadas ao documento. Elas também entram no backup JSON, mas aumentam o espaço usado no navegador; a exportação individual em TXT contém apenas texto. Por isso:
 
 - os textos permanecem no navegador e dispositivo em que foram criados;
 - limpar os dados do site ou o armazenamento do navegador pode apagar os documentos;
