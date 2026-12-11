@@ -1,0 +1,20 @@
+# Dados de usuário e backups locais
+/margem-backup*.json
+*.margem-backup
+/exports/
+
+# Credenciais, certificados e chaves de assinatura
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.keystore
+
+# Dependências e artefatos locais
+node_modules/
+dist/
+target/
+.DS_Store
+Thumbs.db

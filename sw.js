@@ -1,5 +1,5 @@
-const CACHE = 'margem-shell-v4';
-const FILES = ['./', './index.html', './manifest.json'];
+const CACHE = 'margem-shell-v17';
+const FILES = ['./', './index.html', './manifest.json', './security.js', './formatting.js', './pagination.js', './image-controls.js', './typography.js', './storage.js', './backup.js', './document-export.js', './app.js', './styles.css'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));
   self.skipWaiting();

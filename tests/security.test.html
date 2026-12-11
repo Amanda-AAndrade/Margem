@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Testes do editor</title><style>#paginationFixture{position:absolute;left:-10000px;top:0;width:794px}.writing-page{width:794px;height:1123px;aspect-ratio:auto;padding:72px 94px 78px}.writing-page-content{height:973px;overflow:hidden}#imageFixture{position:absolute;left:-10000px;top:0;width:400px;height:300px}.imageFixturePage{width:400px;height:300px;padding:0}.imageFixturePage .writing-page-content{height:300px;padding:0}.imageFixturePage img{width:140px;height:90px}</style></head>
+<body>
+  <h1>Testes de sanitização</h1>
+  <pre id="results" aria-live="polite"></pre>
+  <script src="../security.js"></script><script src="../formatting.js"></script><script src="../pagination.js"></script><script src="../image-controls.js"></script><script src="../backup.js"></script><script src="../document-export.js"></script>
+  <script>
+    const results = document.querySelector('#results');
+    const checks = [];
+    function check(name, condition) { checks.push({ name, passed: Boolean(condition) }); }
+    function parse(html) {
+      const container = document.createElement('div');
+      container.innerHTML = window.MargemSecurity.sanitizeRichHTML(html);
+      return container;
+    }
+    const preserved = parse('<h1>Título</h1><p>Texto <strong>em negrito</strong>, <em>itálico</em> e <u>sublinhado</u>.</p><ol><li>Um</li><li>Dois</li></ol>');
+    check('preserva textos e formatação permitida',
+      preserved.querySelector('h1')?.textContent === 'Título' &&
+      preserved.querySelector('strong')?.textContent === 'em negrito' &&
+      preserved.querySelector('em')?.textContent === 'itálico' &&
+      preserved.querySelectorAll('ol > li').length === 2);
+
+    const colors = parse('<p><span style="color:#8a3050;position:fixed">Rosa</span><mark style="background-color:#a8e5bc;background-image:url(javascript:alert(1))">Verde</mark></p>');
+    check('preserva somente cores hexadecimais permitidas',
+      colors.querySelector('span')?.style.color === 'rgb(138, 48, 80)' &&
+      colors.querySelector('mark')?.style.backgroundColor === 'rgb(168, 229, 188)' &&
+      !colors.querySelector('span')?.style.position && !colors.querySelector('mark')?.style.backgroundImage);
+
+    const typography = parse('<h4>Título 3</h4><p data-text-style="subtitle">Subtítulo</p><span style="font-family:&quot;Times New Roman&quot;;font-size:24pt;color:#30352f">Fonte</span>');
+    check('preserva estilos de título, subtítulo e tipografia segura',
+      typography.querySelector('h4')?.textContent === 'Título 3' &&
+      typography.querySelector('p[data-text-style="subtitle"]')?.textContent === 'Subtítulo' &&
+      typography.querySelector('span')?.style.fontFamily.includes('Times New Roman') &&
+      typography.querySelector('span')?.style.fontSize === '24pt');
+    const unsafeTypography = parse('<span style="font-family:url(javascript:alert(1));font-size:200px">Texto</span>');
+    check('remove fontes e tamanhos não permitidos',
+      !unsafeTypography.querySelector('span')?.style.fontFamily && !unsafeTypography.querySelector('span')?.style.fontSize);
+
+    const backupContent = window.MargemBackup.serialize([{ id: 'doc-1', title: 'Livro', content: '<p>Capítulo</p>' }], [{ id: 'folder-1', name: 'Meu livro' }]);
+    const backupData = window.MargemBackup.parse(backupContent);
+    check('exporta e valida backup de documentos e pastas',
+      backupData.documents[0]?.title === 'Livro' && backupData.folders[0]?.name === 'Meu livro' && !backupData.legacy);
+    const unsafeBackup = window.MargemBackup.parse(JSON.stringify([{ id: 'doc-2', content: '<p>Texto</p><script>ruim<\/script>' }]));
+    check('aceita backup antigo e sanitiza o conteúdo restaurado',
+      unsafeBackup.legacy && unsafeBackup.documents[0]?.content === '<p>Texto</p>' && unsafeBackup.folders.length === 0);
+    let duplicateBackupRejected = false;
+    try { window.MargemBackup.parse(JSON.stringify([{ id: 'duplicado' }, { id: 'duplicado' }])); } catch (_) { duplicateBackupRejected = true; }
+    check('rejeita backups com identificadores duplicados antes de restaurar', duplicateBackupRejected);
+    const readableDocument = window.MargemDocumentExport.createHTML('Livro <rascunho>', '<p>Capítulo <strong>formatado</strong></p><img src="data:image/webp;base64,AAAA" alt="Capa">');
+    check('gera documento HTML legível com formatação e imagens incorporadas',
+      readableDocument.includes('<title>Livro &lt;rascunho&gt;</title>') && readableDocument.includes('<strong>formatado</strong>') && readableDocument.includes('src="data:image/webp;base64,AAAA"'));
+    check('gera nome de arquivo seguro para o documento', window.MargemDocumentExport.filename('Livro: capítulo 1') === 'Livro- capítulo 1.html');
+
+    const attack = parse('<p onclick="alert(1)">Seguro <img src="x" onerror="alert(2)"></p><scr'+'ipt>alert(3)</scr'+'ipt><iframe src="https://evil.test"></iframe><svg onload="alert(4)"><text>ruim</text></svg><a href="javascript:alert(5)">link</a>');
+    check('remove scripts, elementos ativos e atributos de evento',
+      !attack.querySelector('script,iframe,svg,img') &&
+      !attack.querySelector('[onclick],[onerror],[onload]') &&
+      attack.textContent.includes('Seguro') && !attack.textContent.includes('ruim'));
+    check('remove links perigosos mantendo o texto',
+      attack.textContent.includes('link') && !attack.querySelector('a'));
+
+    const image = parse('<p><img src="data:image/webp;base64,AAAA" alt="foto" style="width:75%;height:900px" onload="alert(1)"></p>');
+    check('preserva imagem local com largura permitida e remove atributos extras',
+      image.querySelector('img')?.getAttribute('src') === 'data:image/webp;base64,AAAA' &&
+      image.querySelector('img')?.style.width === '75%' &&
+      image.querySelector('img')?.style.height === 'auto' &&
+      !image.querySelector('img')?.hasAttribute('onload'));
+
+    const wrappedImage = parse('<img src="data:image/webp;base64,AAAA" style="width:63.42%;height:12px;float:right" data-float="left" onclick="alert(1)">');
+    check('preserva largura livre e alinhamento seguro da imagem',
+      wrappedImage.querySelector('img')?.style.width === '63.42%' &&
+      wrappedImage.querySelector('img')?.getAttribute('data-float') === 'left' &&
+      wrappedImage.querySelector('img')?.style.height === 'auto' &&
+      !wrappedImage.querySelector('img')?.style.float && !wrappedImage.querySelector('img')?.hasAttribute('onclick'));
+    const rejectedWidth = parse('<img src="data:image/webp;base64,AAAA" style="width:1200%;height:20px" data-float="front">');
+    check('rejeita largura e posição não permitidas em imagens',
+      !rejectedWidth.querySelector('img')?.style.width && !rejectedWidth.querySelector('img')?.hasAttribute('data-float'));
+
+    const rejected = parse('<img src="https://evil.test/a.png"><img src="data:image/svg+xml;base64,PHN2Zz4=" onerror="alert(1)">');
+    check('rejeita imagens remotas e SVG', rejected.querySelectorAll('img').length === 0);
+
+    const editor = document.createElement('div');
+    editor.contentEditable = 'true';
+    document.body.append(editor);
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    window.MargemSecurity.insertSanitizedHTML(editor,
+      '<p>Colado <strong>com segurança</strong><img src="x" onerror="alert(9)"></p>', range);
+    check('inserção segura mantém formatação e remove atributos maliciosos',
+      editor.querySelector('strong')?.textContent === 'com segurança' &&
+      !editor.querySelector('img') && !editor.querySelector('[onerror]'));
+
+    const highlightEditor = document.createElement('div');
+    highlightEditor.innerHTML = '<p>Marcar uma frase inteira no caderno.</p>';
+    document.body.append(highlightEditor);
+    const phrase = highlightEditor.querySelector('p').firstChild;
+    const highlightRange = document.createRange();
+    highlightRange.setStart(phrase, 7);
+    highlightRange.setEnd(phrase, 16);
+    check('aplica marca-texto somente ao trecho selecionado',
+      window.MargemFormatting.toggleHighlight(highlightEditor, highlightRange) === 'applied' &&
+      highlightEditor.querySelector('mark')?.textContent === 'uma frase');
+    const markedRange = document.createRange();
+    markedRange.selectNodeContents(highlightEditor.querySelector('mark'));
+    check('remove marca-texto ao clicar novamente no trecho marcado',
+      window.MargemFormatting.toggleHighlight(highlightEditor, markedRange) === 'removed' &&
+      !highlightEditor.querySelector('mark') &&
+      highlightEditor.textContent === 'Marcar uma frase inteira no caderno.');
+    const colorText = highlightEditor.querySelector('p').firstChild;
+    const colorRange = document.createRange();
+    colorRange.setStart(colorText, 0);
+    colorRange.setEnd(colorText, 6);
+    check('aplica cor de escrita ao trecho selecionado',
+      window.MargemFormatting.applyTextColor(highlightEditor, colorRange, '#8a3050') &&
+      highlightEditor.querySelector('span')?.style.color === 'rgb(138, 48, 80)');
+    const remainingText = [...highlightEditor.querySelector('p').childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.nodeValue.includes('uma frase'));
+    const markerRange = document.createRange();
+    markerRange.setStart(remainingText, 0);
+    markerRange.setEnd(remainingText, remainingText.length);
+    check('aplica cor personalizada de marca-texto ao trecho selecionado',
+      window.MargemFormatting.applyHighlightColor(highlightEditor, markerRange, '#a8e5bc') &&
+      [...highlightEditor.querySelectorAll('mark')].some(mark => mark.textContent === 'uma frase' && mark.style.backgroundColor === 'rgb(168, 229, 188)'));
+    const typographyText = highlightEditor.querySelector('span')?.firstChild;
+    const typographyRange = document.createRange();
+    typographyRange.setStart(typographyText, 0);
+    typographyRange.setEnd(typographyText, 6);
+    check('aplica tamanho de fonte ao trecho selecionado',
+      window.MargemFormatting.applyFontSize(highlightEditor, typographyRange, '24pt') &&
+      [...highlightEditor.querySelectorAll('span')].some(span => span.textContent === 'Marcar' && span.style.fontSize === '24pt'));
+    const styleRange = document.createRange();
+    styleRange.selectNodeContents(highlightEditor.querySelector('p'));
+    check('aplica estilo de subtítulo ao parágrafo',
+      window.MargemFormatting.applyParagraphStyle(highlightEditor, styleRange, 'subtitle') &&
+      highlightEditor.querySelector('p[data-text-style="subtitle"]')?.textContent.includes('Marcar'));
+    const characterFixture = document.createElement('div');
+    characterFixture.textContent = 'A çã';
+    document.body.append(characterFixture);
+    const characterCount = window.MargemPagination.characterCount(characterFixture);
+    check('conta caracteres com espaços e sem espaços', characterCount.withSpaces === 4 && characterCount.withoutSpaces === 3);
+
+    const paginationFixture = document.createElement('div');
+    paginationFixture.id = 'paginationFixture';
+    paginationFixture.className = 'page-stack';
+    paginationFixture.innerHTML = '<p style="height:700px">Texto da primeira página</p><p style="height:500px">Texto da segunda página</p>';
+    document.body.append(paginationFixture);
+    const pageCount = window.MargemPagination.paginate(paginationFixture);
+    check('cria páginas A4 numeradas quando o conteúdo ultrapassa uma página',
+      pageCount === 2 && paginationFixture.querySelectorAll('.writing-page-number').length === 2 &&
+      paginationFixture.querySelector('.writing-page-number')?.textContent === '1' &&
+      paginationFixture.querySelectorAll('.writing-page-number')[1]?.textContent === '2');
+    check('salva o conteúdo sem rodapés nem números de página',
+      window.MargemPagination.toHTML(paginationFixture) === '<p>Texto da primeira página</p><p>Texto da segunda página</p>' &&
+      !window.MargemPagination.plainText(paginationFixture).includes('2'));
+    check('não conta a quebra visual entre páginas como caractere digitado',
+      window.MargemPagination.characterCount(paginationFixture).withSpaces === Array.from('Texto da primeira páginaTexto da segunda página').length);
+    const longParagraph = document.createElement('div');
+    longParagraph.className = 'page-stack';
+    longParagraph.style.cssText = 'position:absolute;left:-10000px;top:0;width:794px';
+    const longParagraphText = Array(1200).fill('palavra').join(' ');
+    longParagraph.innerHTML = '<p>' + longParagraphText + '</p>';
+    document.body.append(longParagraph);
+    const longParagraphPages = window.MargemPagination.paginate(longParagraph);
+    check('divide parágrafos longos entre páginas sem apagar palavras',
+      longParagraphPages > 1 && window.MargemPagination.plainText(longParagraph).split(/\s+/).length === 1200 &&
+      longParagraph.querySelectorAll('.writing-page-number').length === longParagraphPages);
+
+    const bareTextEditor = document.createElement('div');
+    bareTextEditor.className = 'page-stack';
+    bareTextEditor.textContent = 'Texto sem parágrafo';
+    document.body.append(bareTextEditor);
+    window.MargemPagination.paginate(bareTextEditor);
+    const bareText = bareTextEditor.querySelector('.writing-page-content').firstChild;
+    const bareRange = document.createRange();
+    bareRange.selectNodeContents(bareText);
+    const bareStyleApplied = window.MargemFormatting.applyParagraphStyle(bareTextEditor, bareRange, 'title');
+    check('aplica estilo ao texto sem parágrafo', bareStyleApplied && bareTextEditor.querySelector('.writing-page-content h1')?.textContent === 'Texto sem parágrafo');
+    const barePageCount = window.MargemPagination.paginate(bareTextEditor);
+    check('mantém a estrutura da página A4 após aplicar estilo', barePageCount === 1 && bareTextEditor.querySelectorAll('.writing-page > .writing-page-content').length === 1);
+    check('salva título criado a partir de texto sem parágrafo', window.MargemPagination.toHTML(bareTextEditor) === '<h1>Texto sem parágrafo</h1>');
+
+    const imageFixture = document.createElement('div');
+    imageFixture.id = 'imageFixture';
+    imageFixture.innerHTML = '<section class="writing-page imageFixturePage"><div class="writing-page-content"><img src="data:image/webp;base64,AAAA"></div><div class="writing-page-number">1</div></section>';
+    document.body.append(imageFixture);
+    const imageResizer = window.MargemImageControls.createImageResizer(imageFixture);
+    imageResizer.show(imageFixture.querySelector('img'));
+    check('mostra alças arrastáveis nas bordas e nos cantos da imagem',
+      !document.querySelector('.image-resize-overlay')?.hidden &&
+      document.querySelectorAll('.image-resize-handle').length === 6 &&
+      document.querySelector('[aria-label="Arrastar Borda esquerda da imagem"]') &&
+      document.querySelector('[aria-label="Arrastar Borda direita da imagem"]'));
+    check('mostra controle acessível para mover imagem com mouse ou toque', Boolean(document.querySelector('.image-move-handle[aria-label="Arrastar para mover a imagem"]')));
+    imageResizer.destroy();
+
+    const moveEditor = document.createElement('div');
+    moveEditor.className = 'page-stack';
+    moveEditor.style.cssText = 'position:fixed;left:12px;top:12px;width:420px;z-index:2000;background:white;padding:12px';
+    moveEditor.innerHTML = '<section class="writing-page imageFixturePage"><div class="writing-page-content"><p id="moveSource"><img src="data:image/webp;base64,AAAA" style="width:30%;height:auto"></p><p id="moveDestination">Solte a imagem aqui</p><p id="moveDestinationMouse">Solte a imagem aqui com o mouse</p></div></section>';
+    document.body.append(moveEditor);
+    let moveCommitted = false;
+    const mover = window.MargemImageControls.createImageResizer(moveEditor, () => { moveCommitted = true; });
+    const movingImage = moveEditor.querySelector('img');
+    mover.show(movingImage);
+    const moveButton = document.querySelector('.image-move-handle');
+    const moveOverlay = document.querySelector('.image-resize-overlay');
+    const destinationRect = moveEditor.querySelector('#moveDestination').getBoundingClientRect();
+    const moveStart = moveButton.getBoundingClientRect();
+    const moveOptions = { bubbles: true, pointerId: 41, pointerType: 'touch', clientX: moveStart.left + moveStart.width / 2, clientY: moveStart.top + moveStart.height / 2 };
+    moveButton.dispatchEvent(new PointerEvent('pointerdown', moveOptions));
+    moveOverlay.dispatchEvent(new PointerEvent('pointermove', { ...moveOptions, clientX: destinationRect.left + 12, clientY: destinationRect.top + 8 }));
+    moveOverlay.dispatchEvent(new PointerEvent('pointerup', { ...moveOptions, clientX: destinationRect.left + 12, clientY: destinationRect.top + 8 }));
+    check('move imagem entre parágrafos com interação de toque', moveEditor.querySelector('#moveDestination')?.contains(movingImage) && moveCommitted);
+    const mouseDestination = moveEditor.querySelector('#moveDestinationMouse').getBoundingClientRect();
+    const mouseStart = moveButton.getBoundingClientRect();
+    const mouseOptions = { bubbles: true, pointerId: 42, pointerType: 'mouse', clientX: mouseStart.left + mouseStart.width / 2, clientY: mouseStart.top + mouseStart.height / 2 };
+    moveButton.dispatchEvent(new PointerEvent('pointerdown', mouseOptions));
+    moveOverlay.dispatchEvent(new PointerEvent('pointermove', { ...mouseOptions, clientX: mouseDestination.left + 16, clientY: mouseDestination.top + 8 }));
+    moveOverlay.dispatchEvent(new PointerEvent('pointerup', { ...mouseOptions, clientX: mouseDestination.left + 16, clientY: mouseDestination.top + 8 }));
+    check('move imagem entre parágrafos com interação de mouse', moveEditor.querySelector('#moveDestinationMouse')?.contains(movingImage));
+    mover.destroy();
+    moveEditor.remove();
+
+    results.textContent = checks.map(item => (item.passed ? 'PASS' : 'FAIL') + ' — ' + item.name).join('\n');
+    results.dataset.failed = String(checks.some(item => !item.passed));
+    results.dataset.passed = String(checks.filter(item => item.passed).length);
+    results.dataset.total = String(checks.length);
+  </script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Testes de armazenamento</title></head>
+<body>
+  <h1>Testes de migração e salvamento</h1>
+  <pre id="results" aria-live="polite">Executando…</pre>
+  <script src="../security.js"></script><script src="../storage.js"></script>
+  <script>
+    (async () => {
+      const checks = [];
+      const check = (name, passed) => checks.push({ name, passed: Boolean(passed) });
+      const documentKey = 'margem-documents-v1';
+      const folderKey = 'margem-folders-v1';
+      const legacyDocuments = JSON.stringify([{ id: 'migration-fixture-1', title: 'Texto antigo', content: '<p>Preservado</p>', updated: 1, words: 1 }]);
+      const legacyFolders = JSON.stringify([{ id: 'migration-folder-1', name: 'Livro antigo', created: 1 }]);
+      try {
+        await new Promise((resolve, reject) => {
+          const request = indexedDB.deleteDatabase('margem-library');
+          request.onsuccess = resolve;
+          request.onerror = () => reject(request.error);
+          request.onblocked = () => reject(new Error('O banco de testes permaneceu aberto.'));
+        });
+        localStorage.setItem(documentKey, legacyDocuments);
+        localStorage.setItem(folderKey, legacyFolders);
+        const migrated = await window.MargemStorage.load();
+        check('migra documentos e pastas para IndexedDB', migrated.backend === 'indexedDB' && migrated.migrated && migrated.documents.length === 1 && migrated.folders.length === 1);
+        check('mantém as chaves antigas como cópia de recuperação', localStorage.getItem(documentKey) === legacyDocuments && localStorage.getItem(folderKey) === legacyFolders);
+
+        const changed = await window.MargemStorage.save({
+          documents: [...migrated.documents, { id: 'migration-fixture-2', title: 'Novo texto', content: '<p>Salvo</p>' }],
+          folders: migrated.folders
+        });
+        const reopened = await window.MargemStorage.load();
+        check('confirma a gravação atômica e recupera a versão mais recente', changed.documents.length === 2 && reopened.documents.length === 2 && reopened.documents[1].title === 'Novo texto');
+        check('preserva a pasta após salvar documentos', reopened.folders[0]?.name === 'Livro antigo');
+      } catch (error) {
+        check('migração e gravação do IndexedDB: ' + (error?.message || 'falhou'), false);
+      }
+      const output = document.querySelector('#results');
+      output.textContent = checks.map(item => (item.passed ? 'PASS' : 'FAIL') + ' — ' + item.name).join('\n');
+      output.dataset.failed = String(checks.some(item => !item.passed));
+      output.dataset.passed = String(checks.filter(item => item.passed).length);
+      output.dataset.total = String(checks.length);
+    })();
+  </script>
+</body>
+</html>
